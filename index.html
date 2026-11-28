@@ -35,8 +35,8 @@ const URL="https://fzrrtdhmrbuwsnwzjkoq.supabase.co",KEY="sb_publishable_wAgPILC
 let history=[],lastAnswer="",recognition=null,stream=null;
 
 let saraWakeLock=null;
-let saraKeepAwake=false;
-try{saraKeepAwake=localStorage.getItem("sara_keep_screen_awake")==="1"}catch{}
+let saraKeepAwake=true;
+try{saraKeepAwake=localStorage.getItem("sara_keep_screen_awake")!=="0"}catch{}
 function renderSaraWakeState(){
  $("wake").setAttribute("aria-pressed",String(saraKeepAwake));
  $("wake").textContent=saraKeepAwake?"☀️ روشن‌ماندن صفحه: فعال":"☀️ صفحه روشن بماند";
