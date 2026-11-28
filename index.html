@@ -24,13 +24,61 @@ button{font:inherit;border:0;border-radius:14px;padding:12px 16px;background:#25
 <button id="mic">🎙️ صحبت با سارا</button>
 <button id="speak">🔊 پخش آخرین پاسخ</button>
 <button id="camera">📷 دوربین</button>
+<button id="wake" type="button" aria-pressed="false">☀️ صفحه روشن بماند</button>
 </div>
+<div class="small" id="wakeStatus" aria-live="polite" style="margin-top:8px">برای جلوگیری از خاموشی نمایشگر، گزینهٔ روشن‌ماندن صفحه را فعال کن.</div>
 <div class="live" id="live"><video id="video" autoplay muted playsinline></video><div class="hint">نمای زنده دوربین</div></div>
 </section></main>
 <script type="module">
 import{createClient}from"https://esm.sh/@supabase/supabase-js@2";
 const URL="https://fzrrtdhmrbuwsnwzjkoq.supabase.co",KEY="sb_publishable_wAgPILCmdEwUwcKMRpohkA_ZFL7I0TM",CHAT=URL+"/functions/v1/sara-chat",sb=createClient(URL,KEY),$=id=>document.getElementById(id);
 let history=[],lastAnswer="",recognition=null,stream=null;
+
+let saraWakeLock=null;
+let saraKeepAwake=false;
+try{saraKeepAwake=localStorage.getItem("sara_keep_screen_awake")==="1"}catch{}
+function renderSaraWakeState(){
+ $("wake").setAttribute("aria-pressed",String(saraKeepAwake));
+ $("wake").textContent=saraKeepAwake?"☀️ روشن‌ماندن صفحه: فعال":"☀️ صفحه روشن بماند";
+}
+async function requestSaraWakeLock(){
+ if(!saraKeepAwake||document.visibilityState!=="visible")return;
+ if(!("wakeLock"in navigator)){
+  saraKeepAwake=false;
+  try{localStorage.removeItem("sara_keep_screen_awake")}catch{}
+  renderSaraWakeState();
+  $("wakeStatus").textContent="این مرورگر از بیدارنگه‌داشتن نمایشگر پشتیبانی نمی‌کند.";
+  return;
+ }
+ try{
+  saraWakeLock=await navigator.wakeLock.request("screen");
+  renderSaraWakeState();
+  $("wakeStatus").textContent="نمایشگر هنگام باز و قابل‌مشاهده‌بودن چت روشن می‌ماند.";
+  saraWakeLock.addEventListener("release",()=>{saraWakeLock=null;},{once:true});
+ }catch(error){
+  saraKeepAwake=false;
+  try{localStorage.removeItem("sara_keep_screen_awake")}catch{}
+  renderSaraWakeState();
+  $("wakeStatus").textContent="مرورگر اجازه نداد؛ دوباره گزینه را فعال کن و صفحه را باز نگه دار.";
+ }
+}
+async function toggleSaraWakeLock(){
+ saraKeepAwake=!saraKeepAwake;
+ try{localStorage.setItem("sara_keep_screen_awake",saraKeepAwake?"1":"0")}catch{}
+ if(!saraKeepAwake){
+  if(saraWakeLock){try{await saraWakeLock.release()}catch{}saraWakeLock=null}
+  renderSaraWakeState();
+  $("wakeStatus").textContent="روشن‌ماندن نمایشگر خاموش شد.";
+ }else{
+  await requestSaraWakeLock();
+ }
+}
+document.addEventListener("visibilitychange",()=>{
+ if(document.visibilityState==="visible"&&saraKeepAwake&&!saraWakeLock)requestSaraWakeLock();
+});
+$("wake").onclick=toggleSaraWakeLock;
+renderSaraWakeState();
+if(saraKeepAwake)requestSaraWakeLock();
 
 function add(role,text){const e=document.createElement("div");e.className="msg "+role;e.textContent=text;$("chat").appendChild(e);$("chat").scrollTop=$("chat").scrollHeight}
 async function session(){const{data}=await sb.auth.getSession();return data.session}
