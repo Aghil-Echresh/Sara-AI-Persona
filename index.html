@@ -18,6 +18,10 @@ button{font:inherit;border:0;border-radius:14px;padding:12px 16px;background:#25
 <body><main><section class="card">
 <header><div class="avatar-stage" id="avatarStage"><img src="assets/sara-avatar.jpg" alt="سارا"><span class="avatar-glow"></span><span class="avatar-mouth"></span></div><div><h1>سارا 💗</h1><div class="small">Sara Live — گفت‌وگو، صدا و دوربین</div><span class="badge" id="mode">متن</span></div></header>
 <div id="status" class="small">در حال آماده‌سازی…</div>
+<div id="authBox" class="small" style="margin-top:10px;padding:12px;background:#faf6ff;border:1px solid #e6ddf1;border-radius:16px">برای گفتگو آنلاین، با ایمیل خود وارد شو. ورود ناشناس این پروژه خاموش است.</div>
+<div class="row" id="authRow"><input id="authEmail" type="email" autocomplete="email" placeholder="ایمیل شما" maxlength="254"><button id="authSend" type="button">ارسال کد</button></div>
+<div class="row" id="otpRow" hidden><input id="authToken" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="کد شش‌رقمی"><button id="authVerify" type="button">تأیید کد</button></div>
+<button id="authOut" type="button" hidden style="margin-top:8px;background:#fff;color:#922e60;border:1px solid #e7c6d5">خروج از حساب</button>
 <div id="chat" class="chat"></div>
 <div class="row"><input id="message" placeholder="پیامت رو بنویس…"><button id="send">ارسال</button></div>
 <div class="tools">
@@ -81,13 +85,52 @@ renderSaraWakeState();
 if(saraKeepAwake)requestSaraWakeLock();
 
 function add(role,text){const e=document.createElement("div");e.className="msg "+role;e.textContent=text;$("chat").appendChild(e);$("chat").scrollTop=$("chat").scrollHeight}
+let pendingEmail="";
 async function session(){const{data}=await sb.auth.getSession();return data.session}
-async function guest(){const s=await session();if(s)return s;const r=await sb.auth.signInAnonymously();if(!r.error&&r.data.session)return r.data.session;throw new Error("ورود مهمان در Supabase فعال نیست.")}
+async function guest(){const s=await session();if(s)return s;throw new Error("برای چت آنلاین ابتدا با ایمیل وارد شو.") }
+function renderAuth(s){
+ const signedIn=!!s;
+ $("authBox").textContent=signedIn?"حساب متصل: "+(s.user?.email||"ایمیل تأییدشده"):"برای گفتگو آنلاین و حافظه ابری، با ایمیل وارد شو. کد یا لینک یک‌بارمصرف برایت ارسال می‌شود.";
+ $("authRow").hidden=signedIn;
+ $("otpRow").hidden=signedIn||!pendingEmail;
+ $("authOut").hidden=!signedIn;
+}
+async function sendLoginCode(){
+ const email=$("authEmail").value.trim().toLowerCase();
+ if(!email){$("authEmail").focus();return}
+ $("authSend").disabled=true;
+ try{
+  const redirectTo=window.location.origin+window.location.pathname;
+  const{error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:redirectTo}});
+  if(error)throw error;
+  pendingEmail=email;
+  renderAuth(await session());
+  $("authBox").textContent="ایمیل ورود ارسال شد. کد را وارد کن یا در صورت دریافت لینک، همان لینک را باز کن.";
+ }catch(error){$("authBox").textContent="ارسال ایمیل ناموفق بود: "+(error.message||"خطای نامشخص")}
+ finally{$("authSend").disabled=false}
+}
+async function verifyLoginCode(){
+ const token=$("authToken").value.trim();
+ if(!pendingEmail||!/^\\d{6}$/.test(token)){ $("authBox").textContent="کد شش‌رقمی معتبر را وارد کن.";return}
+ $("authVerify").disabled=true;
+ try{
+  const{data,error}=await sb.auth.verifyOtp({email:pendingEmail,token,type:"email"});
+  if(error)throw error;
+  pendingEmail="";
+  renderAuth(data.session);
+  $("status").textContent="ورود تأیید شد؛ سارا آماده است.";
+ }catch(error){$("authBox").textContent="تأیید کد انجام نشد: "+(error.message||"کد نادرست یا منقضی است.")}
+ finally{$("authVerify").disabled=false}
+}
 function setSpeaking(on){$("avatarStage").classList.toggle("speaking",on);$("mode").textContent=on?"🔊 سارا در حال صحبت":"متن + هوش مصنوعی"}
 function speak(text){if(!("speechSynthesis"in window)){add("assistant","پخش صوت در این مرورگر پشتیبانی نمی‌شود.");return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang="fa-IR";u.rate=.95;u.pitch=1;u.onstart=()=>setSpeaking(true);u.onend=()=>setSpeaking(false);u.onerror=()=>setSpeaking(false);speechSynthesis.speak(u)}
-async function send(textOverride){const i=$("message"),text=(textOverride??i.value).trim();if(!text)return;if(textOverride===undefined)i.value="";add("user",text);$("send").disabled=true;$("status").textContent="سارا در حال فکر کردن…";try{const s=await guest();const r=await fetch(CHAT,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+s.access_token},body:JSON.stringify({message:text,history})});const d=await r.json();if(!r.ok)throw Error(d.error||d.message||"خطا");const answer=d.answer||d.message||"پاسخی دریافت نشد.";lastAnswer=answer;add("assistant",answer);history.push({role:"user",content:text},{role:"assistant",content:answer});$("mode").textContent="متن + هوش مصنوعی";$("status").textContent="سارا آماده است 💗";speak(answer)}catch(e){add("assistant","خطا: "+(e?.message||"اتصال برقرار نشد."));$("status").textContent="اتصال چت برقرار نیست"}finally{$("send").disabled=false}}
+async function send(textOverride){const i=$("message"),text=(textOverride??i.value).trim();if(!text)return;let s;try{s=await guest()}catch{ $("authBox").textContent="برای چت آنلاین ابتدا ایمیل را وارد و کد یا لینک ورود را تأیید کن."; $("authEmail").focus(); $("status").textContent="ورود لازم است"; return }if(textOverride===undefined)i.value="";add("user",text);$("send").disabled=true;$("status").textContent="سارا در حال فکر کردن…";try{const r=await fetch(CHAT,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+s.access_token},body:JSON.stringify({message:text,history})});const d=await r.json();if(!r.ok)throw Error(d.error||d.message||"خطا");const answer=d.answer||d.message||"پاسخی دریافت نشد.";lastAnswer=answer;add("assistant",answer);history.push({role:"user",content:text},{role:"assistant",content:answer});$("mode").textContent="متن + هوش مصنوعی";$("status").textContent="سارا آماده است 💗";speak(answer)}catch(e){add("assistant","خطا: "+(e?.message||"اتصال برقرار نشد."));$("status").textContent="اتصال چت برقرار نیست"}finally{$("send").disabled=false}}
 function setupMic(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){$("mic").textContent="🎙️ میکروفون پشتیبانی نمی‌شود";return}recognition=new SR();recognition.lang="fa-IR";recognition.interimResults=false;recognition.continuous=false;recognition.onstart=()=>{$("mic").textContent="⏹️ در حال شنیدن…";$("mode").textContent="گفتار"};recognition.onresult=e=>{const text=e.results[0][0].transcript;send(text)};recognition.onerror=e=>{add("assistant","نتونستم صدا رو دریافت کنم: "+e.error)};recognition.onend=()=>{$("mic").textContent="🎙️ صحبت با سارا"};$("mic").onclick=()=>{try{recognition.start()}catch{recognition.stop()}}}
 async function toggleCamera(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;$("video").srcObject=null;$("live").style.display="none";$("camera").textContent="📷 دوربین";$("mode").textContent="متن";return}try{stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});$("video").srcObject=stream;$("live").style.display="block";$("camera").textContent="✖️ بستن دوربین";$("mode").textContent="دوربین روشن"}catch(e){add("assistant","دسترسی دوربین داده نشد یا مرورگر اجازه نداد.")}}
-(async()=>{try{await guest();$("status").textContent="سارا آماده است 💗";add("assistant","سلام 🌷 من سارا هستم. حالا می‌تونیم با متن، صدا و دوربین شروع کنیم.")}catch(e){console.error(e);$("status").textContent="اتصال به سارا آماده نیست";add("assistant","فعلاً اتصال به چت برقرار نشد. در صورت خاموش بودن Anonymous Auth باید ورود ایمیلی را فعال کنیم.")}})();
+(async()=>{try{const s=await session();renderAuth(s);$("status").textContent=s?"سارا آماده است 💗":"برای شروع چت آنلاین، ورود ایمیلی لازم است.";add("assistant",s?"سلام 🌷 من سارا هستم. حالا می‌تونیم با متن، صدا و دوربین شروع کنیم.":"سلام 🌷 من سارا هستم. برای ارسال پیام آنلاین، از کادر بالا با ایمیل وارد شو.")}catch(e){$("status").textContent="وضعیت اتصال نامشخص"}})();
+sb.auth.onAuthStateChange((_event,s)=>renderAuth(s));
+$("authSend").onclick=sendLoginCode;
+$("authVerify").onclick=verifyLoginCode;
+$("authOut").onclick=async()=>{const{error}=await sb.auth.signOut();if(error){$("authBox").textContent="خروج از حساب انجام نشد.";return}pendingEmail="";renderAuth(null);$("status").textContent="از حساب خارج شدی."};
 $("send").onclick=()=>send();$("message").onkeydown=e=>{if(e.key==="Enter")send()};$("speak").onclick=()=>lastAnswer&&speak(lastAnswer);$("camera").onclick=toggleCamera;setupMic();
 </script></body></html>
