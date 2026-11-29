@@ -24,8 +24,10 @@ function loadState() {
   } catch { return { ...defaults }; }
 }
 function saveState() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
-  catch { toast("فضای ذخیره‌سازی مرورگر پر شده است."); }
+  try {
+    const persisted = { ...state, conversations: localStorage.getItem("sara-save-history") === "0" ? [] : state.conversations };
+    localStorage.setItem(STORE_KEY, JSON.stringify(persisted));
+  } catch { toast("فضای ذخیره‌سازی مرورگر پر شده است."); }
 }
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -114,7 +116,7 @@ function renderVideo() {
   app.innerHTML = pageTitle("اتاق تماس تصویری", "پیش‌نمایش دوربین دستگاه و آواتار سارا را کنار هم ببین. این نسخه هنوز تماس زنده با انسان دیجیتال از راه سرور را فعال نکرده است.") +
     '<section class="call-card"><div class="call-stage" id="call-stage">' + avatar() + '<video class="local-video" id="local-video" autoplay muted playsinline hidden></video></div>' +
     '<div id="video-state" class="call-state">اتصال تصویری آماده نیست · حالت پیش‌نمایش</div>' +
-    '<div class="call-controls"><button class="call-control" data-action="camera-toggle" aria-label="روشن یا خاموش کردن دوربین">▣</button><button class="call-control" data-action="mic-toggle" aria-label="بی‌صدا کردن">🎙</button><button class="call-control end" data-action="end-call" aria-label="پایان تماس">×</button></div></section>' +
+    '<div class="call-controls"><button class="call-control" data-action="camera-toggle" aria-label="روشن یا خاموش کردن دوربین">▣</button><button class="call-control end" data-action="end-call" aria-label="پایان پیش‌نمایش">×</button></div></section>' +
     '<div class="section"><div class="section-head"><h2>انتخاب چهره در تماس</h2></div>' + modeSwitch() + '</div>' +
     '<div class="notice">دوربین فقط پیش‌نمایش محلی را نمایش می‌دهد. برای تماس واقعی با آواتار متحرک، باید سرویس ویدئوی زنده و WebRTC در سمت سرور پیکربندی شوند. هیچ تماس ساختگی یا اتصال جعلی نمایش داده نمی‌شود.</div>';
 }
@@ -127,8 +129,7 @@ function renderStudio() {
     '<div class="field"><label>زیر و بمی صدا</label><div class="range-row"><input id="voice-pitch" type="range" min=".7" max="1.3" step=".05" value="' + state.voicePitch + '"><output>' + state.voicePitch + '</output></div></div></section>' +
     '<section class="card"><div class="section-head"><h2>حریم خصوصی</h2></div>' +
     '<label class="toggle-row"><span>ذخیره گفتگوها روی این دستگاه</span><input id="save-history" type="checkbox" checked></label>' +
-    '<label class="toggle-row"><span>استفاده از حافظه ابری سارا</span><input id="memory-enabled" type="checkbox" ' + (state.memory ? "checked" : "") + '></label>' +
-    '<div class="small muted" style="line-height:1.8;margin-top:10px">گفتگوها در این نسخه روی دستگاه ذخیره می‌شوند. حافظه ابری از تابع امن Supabase استفاده می‌کند و فقط پس از ورود ناشناس فعال می‌شود.</div>' +
+    '<div class="small muted" style="line-height:1.9;margin-top:10px">حافظه ابری فقط در صفحه «مدیریت حافظه» و پس از احراز هویت ناشناس استفاده می‌شود. می‌توانی هر خاطره را جداگانه حذف کنی.</div>' +
     '<div class="two-col" style="margin-top:13px"><button class="btn" data-page="memory">مدیریت حافظه</button><button class="btn" data-action="export">خروجی اطلاعات</button></div>' +
     '<button class="btn danger full" style="margin-top:9px" data-action="clear-history">پاک‌کردن گفتگوهای این دستگاه</button></section>' +
     '<section class="card"><div class="section-head"><h2>وضعیت اتصال</h2><button class="btn ghost" data-action="check-connection">بررسی</button></div><div id="service-state" class="small muted">در حال بررسی وضعیت اتصال…</div></section>' +
@@ -200,7 +201,7 @@ async function renderMemory() {
   try {
     const memories = await loadMemories();
     $("#memory-list").innerHTML = memories.length ? memories.map(m => (
-      '<div class="memory-row"><span class="round-icon">✧</span><span class="grow"><b>' + esc(m.memory) + '</b><small>' + esc(m.category || "عمومی") + ' · اهمیت ' + esc(m.importance ?? 3) + '</small></span><button class="icon-btn" data-delete-memory="' + esc(m.id) + '" aria-label="حذف">×</button></div>'
+      '<div class="memory-row"><span class="round-icon">✧</span><span class="grow"><b>' + esc(m.memory) + '</b><small>' + esc(m.category || "عمومی") + ' · اهمیت ' + esc(m.importance ?? 3) + '</small></span><button class="icon-btn" data-edit-memory="' + esc(m.id) + '" aria-label="ویرایش">✎</button><button class="icon-btn" data-delete-memory="' + esc(m.id) + '" aria-label="حذف">×</button></div>'
     )).join("") : '<div class="empty">حافظه‌ای ثبت نشده است.</div>';
   } catch (e) {
     $("#memory-list").innerHTML = '<div class="empty error">اتصال حافظه ممکن نشد: ' + esc(e.message || "خطای نامشخص") + '</div>';
@@ -284,9 +285,23 @@ document.addEventListener("click", async event => {
   const pageButton = event.target.closest("[data-page]");
   if (pageButton) { openPage(pageButton.dataset.page); return; }
   const mode = event.target.closest("[data-mode]");
-  if (mode) { state.avatar = mode.dataset.mode; saveState(); render(); return; }
+  if (mode) { if (state.page === "video") stopCamera(); state.avatar = mode.dataset.mode; saveState(); render(); return; }
   const openChat = event.target.closest("[data-open-chat]");
   if (openChat) { state.currentId = openChat.dataset.openChat; openPage("chat"); return; }
+  const editMemory = event.target.closest("[data-edit-memory]");
+  if (editMemory) {
+    const current = editMemory.closest(".memory-row")?.querySelector(".grow b")?.textContent || "";
+    const updated = prompt("متن جدید خاطره:", current);
+    if (updated === null || !updated.trim()) return;
+    try {
+      await ensureSession();
+      const { error } = await supabase.functions.invoke("sara-memory", { method: "PATCH", body: { id: editMemory.dataset.editMemory, memory: updated.trim() } });
+      if (error) throw error;
+      toast("خاطره ویرایش شد.");
+      await renderMemory();
+    } catch (e) { toast("ویرایش ناموفق بود: " + (e.message || "")); }
+    return;
+  }
   const delMemory = event.target.closest("[data-delete-memory]");
   if (delMemory) {
     if (!confirm("این مورد از حافظه حذف شود؟")) return;
@@ -303,9 +318,9 @@ document.addEventListener("click", async event => {
   if (!action) return;
   if (action === "new-chat") { state.currentId = null; renderChat(); }
   if (action === "voice-mic") startRecognition();
-  if (action === "voice-stop") { recognition?.stop(); speechSynthesis?.cancel(); document.body.classList.remove("speaking"); }
+  if (action === "voice-stop") { recognition?.stop(); window.speechSynthesis?.cancel(); document.body.classList.remove("speaking"); }
   if (action === "camera-toggle") toggleCamera();
-  if (action === "mic-toggle") { micMuted = !micMuted; toast(micMuted ? "میکروفون در این پیش‌نمایش خاموش علامت‌گذاری شد." : "حالت میکروفون روشن شد."); }
+
   if (action === "end-call") { stopCamera(); renderVideo(); }
   if (action === "test-voice") speak("سلام، من سارا هستم. صدای گفتاری از مرورگر پخش می‌شود.", false);
   if (action === "export") downloadData();
@@ -334,10 +349,18 @@ document.addEventListener("submit", event => {
 });
 document.addEventListener("change", event => {
   if (event.target.id === "user-name") { state.name = event.target.value.trim(); saveState(); }
-  if (event.target.id === "memory-enabled") { state.memory = event.target.checked; saveState(); }
+
   if (event.target.id === "save-history") {
     localStorage.setItem("sara-save-history", event.target.checked ? "1" : "0");
-    if (!event.target.checked) toast("برای پاک‌کردن گفتگوهای قبلی، از دکمه پاک‌کردن گفتگوها استفاده کن.");
+    if (!event.target.checked) {
+      state.conversations = [];
+      state.currentId = null;
+      saveState();
+      toast("ذخیره گفتگوها خاموش شد و تاریخچه محلی پاک شد.");
+    } else {
+      saveState();
+      toast("ذخیره گفتگوهای جدید روی این دستگاه فعال شد.");
+    }
   }
   if (event.target.id === "voice-rate") { state.voiceRate = Number(event.target.value); saveState(); event.target.nextElementSibling.value = event.target.value; }
   if (event.target.id === "voice-pitch") { state.voicePitch = Number(event.target.value); saveState(); event.target.nextElementSibling.value = event.target.value; }
