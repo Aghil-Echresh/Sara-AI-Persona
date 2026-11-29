@@ -1,4 +1,4 @@
-const CACHE = "sara-ai-live-v2";
+const CACHE = "sara-ai-live-v3";
 const CORE = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest", "./app-icon.svg"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
@@ -11,11 +11,14 @@ self.addEventListener("fetch", event => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
+  event.respondWith(fetch(request).then(response => {
     if (response.ok) {
       const copy = response.clone();
       caches.open(CACHE).then(cache => cache.put(request, copy));
     }
     return response;
-  }).catch(() => caches.match("./index.html"))));
+  }).catch(async () => {
+    const cached = await caches.match(request);
+    return cached || caches.match("./index.html");
+  }));
 });

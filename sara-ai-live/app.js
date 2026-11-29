@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
 
 const SUPABASE_URL = "https://fzrrtdhmrbuwsnwzjkoq.supabase.co";
 const SUPABASE_KEY = "sb_publishable_wAgPILCmdEwUwcKMRpohkA_ZFL7I0TM";
@@ -271,7 +271,10 @@ function startRecognition() {
     if (text) { $("#voice-state").textContent = "در حال دریافت پاسخ…"; state.page = "chat"; renderChat(); sendChat(text); }
   };
   recognition.onerror = event => { $("#voice-state").textContent = "خطای میکروفون: " + event.error; };
-  recognition.onend = () => { $("#voice-state") && ($("#voice-state").textContent = "آماده شنیدن"); };
+  recognition.onend = () => {
+    $("#voice-state") && ($("#voice-state").textContent = "آماده شنیدن");
+    $("#voice-avatar")?.classList.remove("speaking");
+  };
   try { recognition.start(); } catch { toast("میکروفون از قبل فعال است."); }
 }
 async function toggleCamera() {
