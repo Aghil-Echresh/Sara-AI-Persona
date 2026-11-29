@@ -111,7 +111,7 @@ async function sendLoginCode(){
 }
 async function verifyLoginCode(){
  const token=$("authToken").value.trim();
- if(!pendingEmail||!/^\\d{6}$/.test(token)){ $("authBox").textContent="کد شش‌رقمی معتبر را وارد کن.";return}
+ if(!pendingEmail||!/^[0-9]{6}$/.test(token)){ $("authBox").textContent="کد شش‌رقمی معتبر را وارد کن.";return}
  $("authVerify").disabled=true;
  try{
   const{data,error}=await sb.auth.verifyOtp({email:pendingEmail,token,type:"email"});
