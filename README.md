@@ -144,3 +144,11 @@ Endpointهای فعال:
 - `/functions/v1/sara-chat`
 
 فایل `api/memory.js` قدیمی است و برای GitHub Pages به‌تنهایی اجرا نمی‌شود؛ مسیر اصلی حافظه در حال حاضر Supabase Edge Function است.
+
+
+## ورود امن سارا
+صفحه اصلی و برنامه Sara AI Live برای چت آنلاین و حافظه از ورود ایمیلی یک‌بارمصرف استفاده می‌کنند؛ ورود ناشناس در پروژه Supabase خاموش است و دیگر فراخوانی نمی‌شود. در Supabase Dashboard، بخش Authentication → URL Configuration، هر دو نشانی زیر را در Redirect URLs مجاز اضافه کن:
+
+- `https://aghil-echresh.github.io/Sara-AI-Persona/`
+- `https://aghil-echresh.github.io/Sara-AI-Persona/sara-ai-live/`
+

@@ -27,6 +27,10 @@ https://aghil-echresh.github.io/Sara-AI-Persona/sara-ai-live/
 
 `https://aghil-echresh.github.io/Sara-AI-Persona/sara-ai-live/`
 
+برای صفحه قدیمی سارا در ریشه سایت نیز این آدرس را مجاز کن:
+
+`https://aghil-echresh.github.io/Sara-AI-Persona/`
+
 قالب ایمیل ورود می‌تواند کد یک‌بارمصرف (`{{ .Token }}`) یا لینک تأیید (`{{ .ConfirmationURL }}`) ارسال کند. برنامه هر دو حالت را پشتیبانی می‌کند. برای SMTP عملیاتی و قابل اتکا، سرویس ایمیل سفارشی توصیه می‌شود.
 
 برنامه از پروژه Supabase موجود در index.html اصلی استفاده می‌کند:
