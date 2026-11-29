@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171522">
+  <meta name="description" content="سارا، همراه هوشمند فارسی برای گفتگو، صدا و تصویر">
+  <title>سارا | Sara AI Live</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./app-icon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="خانه سارا">
+        <span class="brand-mark">S</span>
+        <span><b>سارا</b><small>SARA AI LIVE</small></span>
+      </a>
+      <div class="top-actions">
+        <span class="status-pill"><i></i><span id="connection-label">حالت آماده</span></span>
+        <button class="icon-btn" id="install-btn" type="button" hidden aria-label="نصب برنامه">↓</button>
+      </div>
+    </header>
+
+    <main id="app" class="main-view" tabindex="-1">
+      <section class="loading-state"><div class="loader"></div><p>سارا در حال آماده‌شدن است…</p></section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="ناوبری اصلی">
+      <button data-page="home" class="nav-item active"><span>⌂</span><small>خانه</small></button>
+      <button data-page="chat" class="nav-item"><span>☷</span><small>گفتگو</small></button>
+      <button data-page="voice" class="nav-item"><span>♫</span><small>صدا</small></button>
+      <button data-page="video" class="nav-item"><span>▣</span><small>تماس</small></button>
+      <button data-page="studio" class="nav-item"><span>⚙</span><small>تنظیمات</small></button>
+    </nav>
+  </div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

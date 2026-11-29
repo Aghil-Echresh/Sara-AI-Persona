@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "سارا | Sara AI Live",
+  "short_name": "سارا",
+  "description": "همراه هوشمند فارسی برای گفتگو، صدا و تصویر",
+  "lang": "fa-IR",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#11101a",
+  "theme_color": "#171522",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "./app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
