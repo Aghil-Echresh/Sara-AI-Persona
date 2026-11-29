@@ -20,11 +20,19 @@ https://aghil-echresh.github.io/Sara-AI-Persona/sara-ai-live/
 
 برای نصب در Android، آدرس بالا را در Chrome باز کن و از منوی مرورگر گزینه Install app یا Add to Home screen را بزن.
 
-## اتصال سرویس
+## ورود و اتصال سرویس
+برنامه برای چت آنلاین و حافظه ابری از ورود ایمیلی یک‌بارمصرف Supabase استفاده می‌کند؛ ورود ناشناس در پروژه فعلی خاموش است و برنامه دیگر تلاش نمی‌کند آن را فعال کند.
+
+در Supabase Dashboard، به **Authentication → URL Configuration → Redirect URLs** برو و این آدرس دقیق را اضافه کن:
+
+`https://aghil-echresh.github.io/Sara-AI-Persona/sara-ai-live/`
+
+قالب ایمیل ورود می‌تواند کد یک‌بارمصرف (`{{ .Token }}`) یا لینک تأیید (`{{ .ConfirmationURL }}`) ارسال کند. برنامه هر دو حالت را پشتیبانی می‌کند. برای SMTP عملیاتی و قابل اتکا، سرویس ایمیل سفارشی توصیه می‌شود.
+
 برنامه از پروژه Supabase موجود در index.html اصلی استفاده می‌کند:
 - Edge Function: sara-chat
 - Edge Function: sara-memory
-- Anonymous Auth باید در Supabase فعال باشد.
+- کاربر باید ایمیل خود را تأیید کند؛ فعال‌کردن Anonymous Auth لازم نیست.
 - تابع چت به Secret سمت سرور MODEL_API_KEY و در صورت نیاز MODEL_API_URL و MODEL_NAME نیاز دارد.
 - هیچ کلید محرمانه مدل نباید در این پوشه یا کد مرورگر قرار گیرد.
 
