@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "sara-ai-live/**"
+      - "index.html"
       - ".github/workflows/sara-ai-live-check.yml"
   workflow_dispatch:
 
@@ -27,7 +28,7 @@ jobs:
           node --input-type=module <<'NODE'
           import { readFileSync, writeFileSync } from "node:fs";
           const html = readFileSync("index.html", "utf8");
-          const match = html.match(/<script type="module">([\\s\\S]*?)<\\/script>/);
+          const match = html.match(/<script type="module">([\s\S]*?)<\/script>/);
           if (!match) throw new Error("Legacy Sara module script not found");
           writeFileSync("/tmp/sara-root-check.mjs", match[1]);
           NODE
