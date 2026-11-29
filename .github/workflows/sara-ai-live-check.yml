@@ -38,9 +38,10 @@ jobs:
           assert.match(html, /manifest\.webmanifest/);
           assert.match(html, /app\.js/);
           const app = readFileSync("sara-ai-live/app.js", "utf8");
-          for (const marker of ["sara-chat", "sara-memory", "getUserMedia", "SpeechRecognition", "data-mode"]) {
+          for (const marker of ["sara-chat", "sara-memory", "getUserMedia", "SpeechRecognition", "data-mode", "signInWithOtp", "verifyOtp"]) {
             assert.ok(app.includes(marker), "Missing feature marker: " + marker);
           }
+          assert.ok(!app.includes("signInAnonymously"), "Anonymous auth must not be used for this project.");
           console.log("Sara AI Live static checks passed.");
           NODE
       - name: Check for private API key patterns in app bundle
