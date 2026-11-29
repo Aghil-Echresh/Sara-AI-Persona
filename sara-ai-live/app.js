@@ -10,6 +10,8 @@ const app = $("#app");
 const defaults = { avatar: "3d", voiceRate: 0.95, voicePitch: 1, memory: true, name: "", conversations: [], currentId: null };
 let state = loadState();
 let session = null;
+let pendingEmail = "";
+let otpRequested = false;
 let installPrompt = null;
 let cameraStream = null;
 let recognition = null;
@@ -120,8 +122,20 @@ function renderVideo() {
     '<div class="section"><div class="section-head"><h2>انتخاب چهره در تماس</h2></div>' + modeSwitch() + '</div>' +
     '<div class="notice">دوربین فقط پیش‌نمایش محلی را نمایش می‌دهد. برای تماس واقعی با آواتار متحرک، باید سرویس ویدئوی زنده و WebRTC در سمت سرور پیکربندی شوند. هیچ تماس ساختگی یا اتصال جعلی نمایش داده نمی‌شود.</div>';
 }
+function authCard() {
+  if (session?.access_token) {
+    const email = session.user?.email || "حساب تأییدشده";
+    return '<section class="card"><div class="section-head"><h2>حساب کاربری</h2><span class="chip success">واردشده</span></div><p class="small muted">' + esc(email) + '</p><button class="btn danger" data-action="sign-out">خروج از حساب</button></section>';
+  }
+  return '<section class="card"><div class="section-head"><h2>ورود امن برای چت و حافظه ابری</h2><span class="chip">ایمیل</span></div>' +
+    '<p class="small muted" style="line-height:1.9">برای استفاده از چت آنلاین و حافظه شخصی، ایمیل خودت را وارد کن. Supabase یک کد یا لینک ورود یک‌بارمصرف می‌فرستد. ورود ناشناس این پروژه خاموش است و استفاده نمی‌شود.</p>' +
+    '<form id="email-auth-form"><div class="field"><label for="auth-email">نشانی ایمیل</label><input id="auth-email" type="email" required autocomplete="email" maxlength="254" value="' + esc(pendingEmail) + '" placeholder="name@example.com"></div><button class="btn primary full" type="submit">ارسال کد یا لینک ورود</button></form>' +
+    (otpRequested ? '<form id="verify-otp-form" style="margin-top:12px"><div class="field"><label for="auth-token">کد شش‌رقمی ایمیل</label><input id="auth-token" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="123456" required></div><button class="btn full" type="submit">تأیید کد و ورود</button><button class="btn ghost full" type="button" data-action="resend-otp">ارسال دوباره کد</button></form>' : '') +
+    '<div class="notice">اگر ایمیل به‌جای کد، لینک ورود فرستاد، همان لینک را باز کن. نشانی این برنامه باید در فهرست Redirect URLs مجاز Supabase باشد.</div></section>';
+}
 function renderStudio() {
   app.innerHTML = pageTitle("استودیو و تنظیمات", "ظاهر، صدا و حریم خصوصی سارا را تنظیم کن.") +
+    authCard() +
     '<section class="card"><div class="section-head"><h2>حالت چهره</h2></div>' + modeSwitch() +
     '<div class="field"><label for="user-name">نام نمایشی شما</label><input id="user-name" maxlength="40" value="' + esc(state.name) + '" placeholder="نام شما"></div></section>' +
     '<section class="card"><div class="section-head"><h2>تنظیمات صدای مرورگر</h2><button class="btn ghost" data-action="test-voice">آزمایش صدا</button></div>' +
@@ -129,7 +143,7 @@ function renderStudio() {
     '<div class="field"><label>زیر و بمی صدا</label><div class="range-row"><input id="voice-pitch" type="range" min=".7" max="1.3" step=".05" value="' + state.voicePitch + '"><output>' + state.voicePitch + '</output></div></div></section>' +
     '<section class="card"><div class="section-head"><h2>حریم خصوصی</h2></div>' +
     '<label class="toggle-row"><span>ذخیره گفتگوها روی این دستگاه</span><input id="save-history" type="checkbox" checked></label>' +
-    '<div class="small muted" style="line-height:1.9;margin-top:10px">حافظه ابری فقط در صفحه «مدیریت حافظه» و پس از احراز هویت ناشناس استفاده می‌شود. می‌توانی هر خاطره را جداگانه حذف کنی.</div>' +
+    '<div class="small muted" style="line-height:1.9;margin-top:10px">حافظه ابری پس از ورود تأییدشده فعال می‌شود. می‌توانی هر خاطره را جداگانه مشاهده، ویرایش یا حذف کنی.</div>' +
     '<div class="two-col" style="margin-top:13px"><button class="btn" data-page="memory">مدیریت حافظه</button><button class="btn" data-action="export">خروجی اطلاعات</button></div>' +
     '<button class="btn danger full" style="margin-top:9px" data-action="clear-history">پاک‌کردن گفتگوهای این دستگاه</button></section>' +
     '<section class="card"><div class="section-head"><h2>وضعیت اتصال</h2><button class="btn ghost" data-action="check-connection">بررسی</button></div><div id="service-state" class="small muted">در حال بررسی وضعیت اتصال…</div></section>' +
@@ -141,14 +155,19 @@ async function ensureSession() {
   if (session?.access_token) return session;
   const current = await supabase.auth.getSession();
   if (current.data.session) { session = current.data.session; return session; }
-  const result = await supabase.auth.signInAnonymously();
-  if (result.error) throw result.error;
-  session = result.data.session;
-  return session;
+  throw new Error("برای چت آنلاین و حافظه ابری، ابتدا از بخش تنظیمات با ایمیل وارد شو.");
 }
 async function sendChat(text) {
   const prompt = String(text || "").trim();
   if (!prompt) return;
+  try { await ensureSession(); }
+  catch {
+    toast("برای شروع چت آنلاین، ابتدا ایمیل را در تنظیمات تأیید کن.");
+    state.page = "studio";
+    saveState();
+    renderStudio();
+    return;
+  }
   let conv = activeConversation();
   if (!conv) {
     conv = { id: crypto.randomUUID(), title: prompt.slice(0, 42), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), messages: [] };
@@ -169,7 +188,6 @@ async function sendChat(text) {
   typing.textContent = "سارا در حال فکر کردن…";
   $("#messages").appendChild(typing);
   try {
-    await ensureSession();
     const history = conv.messages.slice(0, -1).slice(-12).map(m => ({ role: m.role, content: m.text }));
     const { data, error } = await supabase.functions.invoke("sara-chat", { body: { message: prompt, history } });
     if (error) throw error;
@@ -194,10 +212,16 @@ async function loadMemories() {
   return data?.memories || [];
 }
 async function renderMemory() {
+  if (!session?.access_token) {
+    app.innerHTML = pageTitle("حافظه سارا", "حافظه اختصاصی فقط پس از ورود تأییدشده در دسترس است.") +
+      authCard() +
+      '<button class="btn full" data-page="studio">رفتن به تنظیمات حساب</button>';
+    return;
+  }
   app.innerHTML = pageTitle("حافظه سارا", "فقط مواردی را نگه دار که خودت مایل به یادآوری آن‌ها هستی.") +
     '<section class="card"><form id="memory-form"><div class="field"><label for="memory-text">موردی که باید به خاطر بسپارم</label><textarea id="memory-text" maxlength="500" placeholder="مثلاً ترجیح می‌دهم پاسخ‌ها فارسی و کوتاه باشند."></textarea></div><div class="field"><label for="memory-category">دسته‌بندی</label><select id="memory-category"><option value="preference">سلیقه</option><option value="fact">اطلاعات</option><option value="goal">هدف</option></select></div><button class="btn primary full" type="submit">ذخیره در حافظه</button></form></section>' +
     '<div id="memory-list"><div class="empty">در حال دریافت حافظه…</div></div>' +
-    '<div class="notice">حافظه ابری به حساب ناشناس Supabase نیاز دارد. هر کاربر فقط به خاطرات متعلق به شناسه خودش دسترسی دارد، مشروط بر فعال بودن سیاست‌های امنیتی پایگاه داده.</div>';
+    '<div class="notice">هر کاربر فقط خاطرات متعلق به حساب تأییدشده خودش را می‌بیند. دسترسی با سیاست‌های RLS محدود شده است.</div>';
   try {
     const memories = await loadMemories();
     $("#memory-list").innerHTML = memories.length ? memories.map(m => (
@@ -317,6 +341,19 @@ document.addEventListener("click", async event => {
   const action = event.target.closest("[data-action]")?.dataset.action;
   if (!action) return;
   if (action === "new-chat") { state.currentId = null; renderChat(); }
+  if (action === "resend-otp") {
+    const form = $("#email-auth-form");
+    if (form) form.requestSubmit();
+  }
+  if (action === "sign-out") {
+    const { error } = await supabase.auth.signOut();
+    if (error) { toast("خروج از حساب انجام نشد."); return; }
+    session = null;
+    pendingEmail = "";
+    otpRequested = false;
+    toast("از حساب خارج شدی.");
+    renderStudio();
+  }
   if (action === "voice-mic") startRecognition();
   if (action === "voice-stop") { recognition?.stop(); window.speechSynthesis?.cancel(); document.body.classList.remove("speaking"); }
   if (action === "camera-toggle") toggleCamera();
@@ -330,7 +367,43 @@ document.addEventListener("click", async event => {
   }
   if (action === "check-connection") checkConnection(true);
 });
-document.addEventListener("submit", event => {
+document.addEventListener("submit", async event => {
+  if (event.target.id === "email-auth-form") {
+    event.preventDefault();
+    const email = $("#auth-email").value.trim().toLowerCase();
+    if (!email) return;
+    const submit = event.target.querySelector('button[type="submit"]');
+    if (submit) submit.disabled = true;
+    try {
+      const redirectTo = window.location.origin + window.location.pathname;
+      const { error } = await supabase.auth.signInWithOtp({
+        email,
+        options: { shouldCreateUser: true, emailRedirectTo: redirectTo }
+      });
+      if (error) throw error;
+      pendingEmail = email;
+      otpRequested = true;
+      toast("ایمیل ورود ارسال شد. صندوق ورودی و پوشه هرزنامه را بررسی کن.");
+      renderStudio();
+    } catch (e) {
+      toast("ارسال ایمیل ورود ناموفق بود: " + (e.message || "خطای نامشخص"));
+      if (submit) submit.disabled = false;
+    }
+  }
+  if (event.target.id === "verify-otp-form") {
+    event.preventDefault();
+    const token = $("#auth-token").value.trim();
+    if (!pendingEmail || !/^[0-9]{6}$/.test(token)) { toast("کد شش‌رقمی معتبر را وارد کن."); return; }
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({ email: pendingEmail, token, type: "email" });
+      if (error) throw error;
+      session = data.session;
+      pendingEmail = "";
+      otpRequested = false;
+      toast("ورود تأیید شد.");
+      renderStudio();
+    } catch (e) { toast("تأیید کد انجام نشد: " + (e.message || "کد نادرست یا منقضی است.")); }
+  }
   if (event.target.id === "chat-form") {
     event.preventDefault();
     const input = $("#chat-input");
@@ -377,6 +450,15 @@ $("#install-btn").addEventListener("click", async () => {
 window.addEventListener("beforeunload", stopCamera);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 if (state.page && !["home","chat","voice","video","memory","studio"].includes(state.page)) state.page = "home";
-if (state.page === "memory") renderMemory(); else render();
-supabase.auth.onAuthStateChange((_event, s) => { session = s; });
-checkConnection(false);
+supabase.auth.onAuthStateChange((_event, s) => {
+  session = s;
+  if (state.page === "studio") renderStudio();
+  if (state.page === "memory" && s) renderMemory();
+});
+(async () => {
+  const { data } = await supabase.auth.getSession();
+  session = data.session;
+  if (state.page === "memory") renderMemory();
+  else render();
+  checkConnection(false);
+})();
